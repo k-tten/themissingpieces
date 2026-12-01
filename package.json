@@ -1,0 +1,31 @@
+{
+    "name": "themissingpieces",
+    "description": "online puzzle rooms",
+    "version": "0.0.0",
+    "private": true,
+    "main": "",
+    "scripts": {
+        "watch": "esbuild src/index.ts --tree-shaking=true --format=esm --target=esnext --bundle --sourcemap --outfile=dist/index.js --watch",
+        "build": "esbuild src/index.ts --tree-shaking=true --format=esm --target=esnext --bundle --sourcemap --minify --outfile=dist/index.js"
+    },
+    "type": "module",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/k-tten/themissingpieces.git"
+    },
+    "keywords": [],
+    "author": "k-tten <k-tten@tamu.edu>",
+    "license": "MIT",
+    "bugs": {
+        "url": "https://github.com/k-tten/themissingpieces/issues"
+    },
+    "homepage": "https://github.com/k-tten/themissingpieces#readme",
+    "devDependencies": {
+        "esbuild": "0.28.2",
+        "typescript": "^7.0.2"
+    },
+    "dependencies": {
+        "firebase": "^11.10.0",
+        "peerjs": "^1.5.5"
+    }
+}

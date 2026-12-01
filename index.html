@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="description" content="Find a puzzle room and play together." />
+
+        <title>the missing pieces</title>
+        <meta name="title" content="the missing pieces" />
+        <meta name="description" content="online puzzle rooms" />
+
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://k-tten.github.io/themissingpieces/" />
+        <meta property="og:title" content="the missing pieces" />
+        <meta property="og:description" content="online puzzle rooms" />
+        <meta property="og:image" content="banner.png" />
+
+        <meta property="twitter:card" content="summary_large_image" />
+        <meta property="twitter:url" content="https://k-tten.github.io/themissingpieces/" />
+        <meta property="twitter:title" content="the missing pieces" />
+        <meta property="twitter:description" content="online puzzle rooms" />
+        <meta property="twitter:image" content="banner.png" />
+
+        <meta name="theme-color" content="#ff1c73" />
+
+        <link rel="shortcut icon" href="icon.png" type="image/x-icon" />
+        <link rel="stylesheet" href="style.css" />
+    </head>
+    <body>
+        <header class="site-header">
+            <a class="brand" href="./" aria-label="The Missing Pieces home">
+                <img src="banner.png" alt="The Missing Pieces" />
+            </a>
+            <div class="header-actions">
+                <span class="signed-in-user" id="signed-in-user" hidden></span>
+                <button class="auth-button" id="sign-in-button" type="button">
+                    Sign in with Google
+                </button>
+                <button class="auth-button" id="sign-out-button" type="button" hidden>
+                    Sign out
+                </button>
+                <button
+                    class="create-room-button"
+                    id="create-room-button"
+                    type="button"
+                    disabled
+                    hidden
+                >
+                    Create room
+                </button>
+            </div>
+        </header>
+
+        <section class="game-view" id="game-view" aria-label="Game in progress" hidden>
+            <div class="game-stage" id="game-stage">
+                <div class="game-center">
+                    <p class="eyebrow">IN PROGRESS</p>
+                    <h1 id="game-title"></h1>
+                </div>
+                <div class="game-pieces" id="game-pieces"></div>
+                <div class="game-cursors" id="game-cursors"></div>
+            </div>
+        </section>
+
+        <main class="lobby" id="lobby">
+            <p class="app-message" id="app-message" role="status" aria-live="polite">
+                Connecting to rooms…
+            </p>
+            <section class="rooms-section" aria-labelledby="rooms-heading">
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">THE LOBBY</p>
+                        <h1 id="rooms-heading">Find your next puzzle</h1>
+                        <p class="section-description">Join a room and put the pieces together.</p>
+                    </div>
+                    <span class="room-count" id="room-count">0 rooms open</span>
+                </div>
+
+                <div class="room-grid" id="room-grid" aria-live="polite"></div>
+            </section>
+        </main>
+        <dialog class="create-room-dialog create-room-dialog--wide" id="create-room-dialog">
+            <form class="create-room-form" id="create-room-form">
+                <p class="eyebrow">NEW ROOM</p>
+                <h2>Create a puzzle room</h2>
+                <div class="form-columns">
+                    <div class="form-column">
+                        <label for="room-name">Room name</label>
+                        <input id="room-name" name="name" maxlength="50" required autocomplete="off" />
+                        <label for="room-description">Description</label>
+                        <textarea
+                            id="room-description"
+                            name="description"
+                            rows="3"
+                            maxlength="280"
+                            placeholder="What should players know about your room?"
+                        >Join and solve puzzles together.</textarea>
+                        <label for="room-password">Password <span>(optional)</span></label>
+                        <input
+                            id="room-password"
+                            name="password"
+                            type="password"
+                            maxlength="128"
+                            autocomplete="new-password"
+                        />
+                        <label for="room-capacity">Player limit</label>
+                        <select id="room-capacity" name="capacity">
+                            <option value="2" selected>2 players</option>
+                            <option value="3">3 players</option>
+                            <option value="4">4 players</option>
+                            <option value="5">5 players</option>
+                            <option value="6">6 players</option>
+                            <option value="7">7 players</option>
+                            <option value="8">8 players</option>
+                        </select>
+                    </div>
+                    <div class="form-column">
+                        <label for="room-image">Room image</label>
+                        <input id="room-image" name="image" type="file" accept="image/*" required />
+                        <div class="image-preview" id="image-preview">
+                            <img id="image-preview-img" alt="Selected room image preview" hidden />
+                            <span id="image-preview-empty">No image selected</span>
+                        </div>
+                        <label for="puzzle-columns">Puzzle difficulty <span>(<span id="puzzle-total">16 pieces</span>)</span></label>
+                        <div class="difficulty-row">
+                            <label for="puzzle-columns">
+                                Wide
+                                <input id="puzzle-columns" name="columns" type="number" min="2" max="20" value="4" required />
+                            </label>
+                            <span aria-hidden="true">×</span>
+                            <label for="puzzle-rows">
+                                Tall
+                                <input id="puzzle-rows" name="rows" type="number" min="2" max="20" value="4" required />
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <p class="form-error" id="form-error" role="alert"></p>
+                <div class="dialog-actions">
+                    <button class="dialog-cancel" id="cancel-create-room" type="button">
+                        Cancel
+                    </button>
+                    <button class="create-room-button" id="submit-create-room" type="submit">
+                        Create room
+                    </button>
+                </div>
+            </form>
+        </dialog>
+        <dialog class="create-room-dialog" id="join-room-dialog">
+            <form class="create-room-form" id="join-room-form">
+                <p class="eyebrow">JOIN ROOM</p>
+                <h2 id="join-room-heading">Join puzzle room</h2>
+                <p class="dialog-description" id="join-room-description"></p>
+                <label for="join-room-password" id="join-room-password-label">Room password</label>
+                <input
+                    id="join-room-password"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                />
+                <p class="form-error" id="join-room-error" role="alert"></p>
+                <div class="dialog-actions">
+                    <button class="dialog-cancel" id="cancel-join-room" type="button">Cancel</button>
+                    <button class="create-room-button" id="submit-join-room" type="submit">
+                        Join room
+                    </button>
+                </div>
+            </form>
+        </dialog>
+        <dialog class="create-room-dialog" id="leave-room-warning">
+            <form class="create-room-form" id="leave-room-form">
+                <p class="eyebrow">ROOM CHANGE</p>
+                <h2>Your room will be deleted</h2>
+                <p class="dialog-description" id="leave-room-warning-message"></p>
+                <div class="dialog-actions">
+                    <button class="dialog-cancel" id="cancel-leave-room" type="button">
+                        Keep my room
+                    </button>
+                    <button class="close-room-button" id="confirm-leave-room" type="button">
+                        Delete room and join
+                    </button>
+                </div>
+            </form>
+        </dialog>
+        <dialog class="create-room-dialog" id="settings-dialog">
+            <form class="create-room-form" method="dialog">
+                <p class="eyebrow">SETTINGS</p>
+                <h2>Settings</h2>
+                <label class="switch-row" for="show-all-players">
+                    <span>
+                        Show all players in rooms
+                        <small>Off shows only the host's name.</small>
+                    </span>
+                    <input id="show-all-players" type="checkbox" role="switch" />
+                </label>
+                <label class="range-row" for="puzzle-scale">
+                    <span>
+                        Puzzle size
+                        <small>The host's size applies to everyone in their room.</small>
+                    </span>
+                    <span class="range-control">
+                        <input id="puzzle-scale" type="range" min="0.5" max="2" step="0.1" value="1" />
+                        <output id="puzzle-scale-value" for="puzzle-scale">1.0x</output>
+                    </span>
+                </label>
+                <div class="dialog-actions">
+                    <button class="create-room-button" type="submit">Done</button>
+                </div>
+            </form>
+        </dialog>
+        <button class="settings-button" id="settings-button" type="button" aria-label="Settings">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+        </button>
+        <div class="toast-stack" id="toast-stack" aria-live="polite" aria-relevant="additions"></div>
+        <script src="./dist/index.js" type="module"></script>
+    </body>
+</html>
