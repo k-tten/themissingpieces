@@ -25,6 +25,7 @@ import {
     scramblePuzzle,
     type PuzzleState,
 } from "./game-board";
+import { launchConfetti } from "./confetti";
 import { waitForPeerId } from "./peer-room-utils";
 import { renderRoomCards } from "./room-cards";
 import { getLastRoomName, rememberRoomName } from "./room-name-preferences";
@@ -95,6 +96,7 @@ createRoomForm.addEventListener("reset", () => {
     window.setTimeout(updatePuzzleTotal);
 });
 const roomPasswordInput = requireElement<HTMLInputElement>("#room-password");
+const roomReferenceImageInput = requireElement<HTMLInputElement>("#room-reference-image");
 const roomCapacityInput = requireElement<HTMLSelectElement>("#room-capacity");
 const formError = requireElement<HTMLParagraphElement>("#form-error");
 const submitCreateRoomButton = requireElement<HTMLButtonElement>("#submit-create-room");
@@ -117,6 +119,72 @@ const confirmLeaveRoomButton = requireElement<HTMLButtonElement>("#confirm-leave
 const lobbySection = requireElement<HTMLElement>("#lobby");
 const gameView = requireElement<HTMLElement>("#game-view");
 const gameTitle = requireElement<HTMLHeadingElement>("#game-title");
+const gameTimer = requireElement<HTMLElement>("#game-timer");
+
+function formatElapsed(ms: number): string {
+    const tenths = Math.max(0, Math.floor(ms / 100));
+    const minutes = Math.floor(tenths / 600);
+    const seconds = (tenths % 600) / 10;
+    return `${minutes}:${seconds.toFixed(1).padStart(4, "0")}`;
+}
+
+let timerInterval: number | undefined;
+
+const referenceButton = requireElement<HTMLButtonElement>("#reference-button");
+const referencePopup = requireElement<HTMLElement>("#reference-popup");
+const referencePopupImage = requireElement<HTMLImageElement>("#reference-popup-img");
+let referencePinned = false;
+
+function updateReferencePopup(hovering: boolean): void {
+    referencePopup.hidden = !(referencePinned || hovering);
+}
+
+function setReferenceImage(src: string | null): void {
+    referencePinned = false;
+    referenceButton.setAttribute("aria-pressed", "false");
+    referenceButton.hidden = !src;
+    referencePopup.hidden = true;
+    if (src) {
+        referencePopupImage.src = src;
+    } else {
+        referencePopupImage.removeAttribute("src");
+    }
+}
+
+referenceButton.addEventListener("mouseenter", () => updateReferencePopup(true));
+referenceButton.addEventListener("mouseleave", () => updateReferencePopup(false));
+referenceButton.addEventListener("click", () => {
+    referencePinned = !referencePinned;
+    referenceButton.setAttribute("aria-pressed", String(referencePinned));
+    updateReferencePopup(referenceButton.matches(":hover"));
+});
+
+function updateTimer(): void {
+    const puzzle = currentPuzzle;
+    if (!puzzle || puzzle.startedAt === undefined) {
+        gameTimer.textContent = formatElapsed(0);
+        return;
+    }
+    gameTimer.textContent = formatElapsed(puzzle.completedMs ?? Date.now() - puzzle.startedAt);
+    if (puzzle.completedMs !== undefined) {
+        stopTimer();
+    }
+}
+
+function stopTimer(): void {
+    if (timerInterval !== undefined) {
+        window.clearInterval(timerInterval);
+        timerInterval = undefined;
+    }
+}
+
+function startTimer(): void {
+    stopTimer();
+    updateTimer();
+    if (currentPuzzle && currentPuzzle.completedMs === undefined) {
+        timerInterval = window.setInterval(updateTimer, 100);
+    }
+}
 const gameStage = requireElement<HTMLElement>("#game-stage");
 const gamePieces = requireElement<HTMLElement>("#game-pieces");
 const gameCursors = requireElement<HTMLElement>("#game-cursors");
@@ -151,10 +219,19 @@ const gameBoard = createGameBoard(
         }
         sendToHost({ type: "piece-update", piece: update });
     },
-    () => {
+    (justSolved) => {
+        if (justSolved) {
+            launchConfetti();
+        }
         const roomId = activeGameRoomId;
         if (roomId && roomHost.hostedRooms.has(roomId)) {
-            void roomHost.completeRoom(roomId);
+            const puzzle = currentPuzzle;
+            if (!puzzle || puzzle.completedMs !== undefined) {
+                return;
+            }
+            puzzle.completedMs = Date.now() - (puzzle.startedAt ?? Date.now());
+            updateTimer();
+            void roomHost.completeRoom(roomId, puzzle.completedMs, formatElapsed(puzzle.completedMs));
         }
     },
 );
@@ -176,9 +253,13 @@ function handleGameMessage(data: Record<string, unknown>): void {
     } else if (data.type === "game-state") {
         const state = parsePuzzleState(data.state);
         if (state) {
+            if (typeof data.elapsedMs === "number") {
+                state.startedAt = Date.now() - data.elapsedMs;
+            }
             currentPuzzle = state;
             if (activeGameRoomId) {
                 gameBoard.setPuzzle(state);
+                startTimer();
             }
         }
     } else if (
@@ -246,9 +327,11 @@ function tryRestoreGame(): void {
 
 function enterGame(room: LobbyRoom): void {
     activeGameRoomId = room.id;
+    setReferenceImage(room.referenceImage ? (room.image ?? null) : null);
     gameTitle.textContent = room.name;
     gameBoard.setImage(room.image ?? null);
     gameBoard.setPuzzle(currentPuzzle);
+    startTimer();
     lobbySection.hidden = true;
     gameView.hidden = false;
     createRoomButton.textContent = "Leave game";
@@ -263,6 +346,8 @@ function exitGame(): void {
     activeGameRoomId = null;
     clearSavedGame();
     gameBoard.reset();
+    setReferenceImage(null);
+    stopTimer();
     currentPuzzle = null;
     gameView.hidden = true;
     lobbySection.hidden = false;
@@ -366,6 +451,7 @@ function renderLobbyRooms(rooms: LobbyRoom[]): void {
                         );
                         currentPuzzle = puzzle;
                         puzzle.scale = puzzleScale;
+                        puzzle.startedAt = Date.now();
                         roomHost.setGameState(roomId, puzzle);
                         enterGame(room);
                     }
@@ -410,8 +496,15 @@ async function resizeRoomImage(file: File): Promise<string> {
     const bitmap = await createImageBitmap(file).catch(() => {
         throw new Error("That image could not be read.");
     });
-    const width = 960;
-    const height = 500;
+    const maxPixels = 480000;
+    const maxSide = 1200;
+    const scale = Math.min(
+        1,
+        maxSide / Math.max(bitmap.width, bitmap.height),
+        Math.sqrt(maxPixels / (bitmap.width * bitmap.height)),
+    );
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -419,16 +512,7 @@ async function resizeRoomImage(file: File): Promise<string> {
     if (!context) {
         throw new Error("Could not process the image.");
     }
-    const scale = Math.max(width / bitmap.width, height / bitmap.height);
-    const drawWidth = bitmap.width * scale;
-    const drawHeight = bitmap.height * scale;
-    context.drawImage(
-        bitmap,
-        (width - drawWidth) / 2,
-        (height - drawHeight) / 2,
-        drawWidth,
-        drawHeight,
-    );
+    context.drawImage(bitmap, 0, 0, width, height);
     bitmap.close();
     return canvas.toDataURL("image/jpeg", 0.72);
 }
@@ -571,6 +655,18 @@ function requestRoomJoin(
                     "success",
                 );
                 onRoomStarted();
+                return;
+            }
+            if (
+                isRecord(data) &&
+                data.type === "room-completed" &&
+                typeof data.message === "string"
+            ) {
+                if (currentPuzzle && typeof data.elapsedMs === "number") {
+                    currentPuzzle.completedMs = data.elapsedMs;
+                    updateTimer();
+                }
+                notify(data.message, "success");
                 return;
             }
             if (
@@ -793,6 +889,7 @@ async function createRoom(): Promise<void> {
             playerCount: 1,
             players: { host: ownerName },
             passwordProtected: password.length > 0,
+            referenceImage: roomReferenceImageInput.checked,
             status: "open",
             started: false,
             completed: false,

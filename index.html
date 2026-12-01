@@ -57,6 +57,7 @@
                 <div class="game-center">
                     <p class="eyebrow">IN PROGRESS</p>
                     <h1 id="game-title"></h1>
+                    <p class="game-timer" id="game-timer">0:00.0</p>
                 </div>
                 <div class="game-pieces" id="game-pieces"></div>
                 <div class="game-cursors" id="game-cursors"></div>
@@ -114,6 +115,13 @@
                             <option value="7">7 players</option>
                             <option value="8">8 players</option>
                         </select>
+                        <label class="switch-row" for="room-reference-image">
+                            <span>
+                                Reference image
+                                <small>Players can view the original image.</small>
+                            </span>
+                            <input id="room-reference-image" name="referenceImage" type="checkbox" role="switch" />
+                        </label>
                     </div>
                     <div class="form-column">
                         <label for="room-image">Room image</label>
@@ -209,6 +217,16 @@
                 </div>
             </form>
         </dialog>
+        <div class="reference-popup" id="reference-popup" hidden>
+            <img id="reference-popup-img" alt="Original puzzle image" />
+        </div>
+        <button class="reference-button" id="reference-button" type="button" aria-label="Reference image" aria-pressed="false" hidden>
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <path d="M21 15l-5-5L5 21"></path>
+            </svg>
+        </button>
         <button class="settings-button" id="settings-button" type="button" aria-label="Settings">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="3"></circle>

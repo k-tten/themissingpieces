@@ -11,6 +11,14 @@ import {
     respondToJoin,
 } from "./peer-room-utils";
 import { isRecord, type HostedRoomSession } from "./room-types";
+
+// Elapsed time on the host's clock, so joiners can align their timers to it.
+function elapsedSince(state: unknown): number | undefined {
+    if (isRecord(state) && typeof state.startedAt === "number") {
+        return Math.max(0, Date.now() - state.startedAt);
+    }
+    return undefined;
+}
 import { applyPieceUpdate, parsePieceUpdate, type PieceUpdate } from "./game-board";
 import type { Peer } from "peerjs";
 
@@ -35,7 +43,7 @@ export interface RoomHostManager {
         roomRef: DatabaseReference,
     ): void;
     startRoom(roomId: string): Promise<boolean>;
-    completeRoom(roomId: string): Promise<void>;
+    completeRoom(roomId: string, elapsedMs: number, elapsedText: string): Promise<void>;
     deleteHostedRoom(roomId: string): Promise<void>;
     closeRoom(roomId: string): Promise<void>;
     setGameState(roomId: string, state: unknown): void;
@@ -206,7 +214,11 @@ export function createRoomHostManager(
                 );
                 broadcastRoomEvent(session, { type: "room-players", players: playerNames });
                 if (session.started && session.gameState) {
-                    connection.send({ type: "game-state", state: session.gameState });
+                    connection.send({
+                        type: "game-state",
+                        state: session.gameState,
+                        elapsedMs: elapsedSince(session.gameState),
+                    });
                 }
                 updateHostedRoom(session);
                 callbacks.render();
@@ -259,7 +271,7 @@ export function createRoomHostManager(
         }
     }
 
-    async function completeRoom(roomId: string): Promise<void> {
+    async function completeRoom(roomId: string, elapsedMs: number, elapsedText: string): Promise<void> {
         const session = hostedRooms.get(roomId);
         if (!session || !session.started || session.completed) {
             return;
@@ -267,7 +279,9 @@ export function createRoomHostManager(
         session.completed = true;
         try {
             await update(session.roomRef, { completed: true });
-            callbacks.notify(`"${session.roomName}" is complete!`, "success");
+            const message = `"${session.roomName}" is complete! Time: ${elapsedText}`;
+            callbacks.notify(message, "success");
+            broadcastRoomEvent(session, { type: "room-completed", message, elapsedMs });
         } catch (error) {
             session.completed = false;
             callbacks.notify(`Could not complete the room: ${errorMessage(error)}`, "error");
@@ -318,7 +332,11 @@ export function createRoomHostManager(
             return;
         }
         session.gameState = state;
-        broadcastRoomEvent(session, { type: "game-state", state });
+        broadcastRoomEvent(session, {
+            type: "game-state",
+            state,
+            elapsedMs: elapsedSince(state),
+        });
     }
 
     function sendHostCursor(roomId: string, x: number, y: number): void {

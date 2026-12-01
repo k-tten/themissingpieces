@@ -23,6 +23,8 @@ export interface PuzzleState {
     pieces: PuzzlePiece[];
     cuts?: PuzzleCuts | undefined;
     scale?: number | undefined;
+    startedAt?: number | undefined;
+    completedMs?: number | undefined;
 }
 
 export interface GameBoard {
@@ -40,6 +42,8 @@ export interface PieceUpdate {
     y: number;
     rotation: PieceRotation;
     group?: number | undefined;
+    // Membership-only update: position is implied by the pivot update that follows.
+    follow?: boolean | undefined;
 }
 
 export function parsePieceUpdate(value: unknown): PieceUpdate | null {
@@ -63,6 +67,7 @@ export function parsePieceUpdate(value: unknown): PieceUpdate | null {
         y: Math.min(3, Math.max(-2, v.y)),
         rotation: v.rotation as PieceRotation,
         group: Number.isInteger(v.group) ? (v.group as number) : undefined,
+        follow: v.follow === true ? true : undefined,
     };
 }
 
@@ -72,8 +77,10 @@ export function applyPieceUpdate(state: unknown, update: PieceUpdate): boolean {
     if (!piece) {
         return false;
     }
-    piece.x = update.x;
-    piece.y = update.y;
+    if (!update.follow) {
+        piece.x = update.x;
+        piece.y = update.y;
+    }
     piece.rotation = update.rotation;
     if (update.group !== undefined) {
         piece.group = update.group;
@@ -318,6 +325,14 @@ export function parsePuzzleState(value: unknown): PuzzleState | null {
         pieces: parsed,
         cuts: parseCuts(candidate.cuts, columns, rows),
         scale: parseScale(candidate.scale),
+        startedAt:
+            typeof candidate.startedAt === "number" && Number.isFinite(candidate.startedAt)
+                ? candidate.startedAt
+                : undefined,
+        completedMs:
+            typeof candidate.completedMs === "number" && Number.isFinite(candidate.completedMs)
+                ? candidate.completedMs
+                : undefined,
     };
 }
 
@@ -335,7 +350,7 @@ export function createGameBoard(
     cursorsLayer: HTMLElement,
     onLocalCursor: (x: number, y: number) => void,
     onPieceChange: (update: PieceUpdate) => void,
-    onSolved: () => void = () => undefined,
+    onSolved: (justSolved: boolean) => void = () => undefined,
 ): GameBoard {
     let puzzle: PuzzleState | null = null;
     let topZIndex = 1;
@@ -459,14 +474,18 @@ export function createGameBoard(
         }
     }
 
-    function emitPieceChange(piece: PuzzlePiece): void {
-        onPieceChange({
+    function pieceUpdateOf(piece: PuzzlePiece): PieceUpdate {
+        return {
             id: piece.id,
             x: piece.x,
             y: piece.y,
             rotation: piece.rotation,
             group: piece.group,
-        });
+        };
+    }
+
+    function emitPieceChange(piece: PuzzlePiece): void {
+        onPieceChange(pieceUpdateOf(piece));
     }
 
     function geometry(): { lw: number; lh: number; pw: number; ph: number } | null {
@@ -525,9 +544,10 @@ export function createGameBoard(
     }
 
     let solvedElement: HTMLElement | null = null;
+    let solvedActive = false;
 
     // Once every piece belongs to one group the puzzle is complete: show the whole image instead.
-    function refreshSolved(): void {
+    function refreshSolved(live = false): void {
         const pieces = puzzle?.pieces ?? [];
         const g = geometry();
         const first = pieces[0];
@@ -540,6 +560,7 @@ export function createGameBoard(
             pieces.every((piece) => piece.group === first.group);
         piecesLayer.classList.toggle("is-solved", solved);
         if (!solved || !puzzle || !g || !solvedElement || !first) {
+            solvedActive = false;
             if (solvedElement) {
                 solvedElement.hidden = true;
             }
@@ -547,16 +568,35 @@ export function createGameBoard(
         }
         const cx = pieces.reduce((sum, piece) => sum + piece.x, 0) / pieces.length;
         const cy = pieces.reduce((sum, piece) => sum + piece.y, 0) / pieces.length;
-        const position = toScreen(cx, cy);
+        const from = toScreen(cx, cy);
+        const viewTurn = viewRotated ? 90 : 0;
+        const transformOf = (angle: number, size: number): string =>
+            `translate(-50%, -50%) rotate(${angle}deg) scale(${size})`;
+        const animate = live && !solvedActive;
+        solvedActive = true;
         solvedElement.hidden = false;
         solvedElement.style.width = `${g.pw * puzzle.columns}px`;
         solvedElement.style.height = `${g.ph * puzzle.rows}px`;
-        solvedElement.style.left = `${position.x * 100}%`;
-        solvedElement.style.top = `${position.y * 100}%`;
-        solvedElement.style.transform = `translate(-50%, -50%) rotate(${
-            first.rotation + (viewRotated ? 90 : 0)
-        }deg)`;
-        onSolved();
+        // Once complete the image rests upright in the middle of the stage.
+        solvedElement.style.left = "50%";
+        solvedElement.style.top = "50%";
+        solvedElement.style.transform = transformOf(viewTurn, 1);
+        onSolved(animate);
+        solvedElement.getAnimations().forEach((animation) => animation.cancel());
+        if (animate) {
+            solvedElement.animate(
+                [
+                    {
+                        left: `${from.x * 100}%`,
+                        top: `${from.y * 100}%`,
+                        transform: transformOf(first.rotation + viewTurn, 1),
+                    },
+                    { offset: 0.7, transform: transformOf(viewTurn, 1.08) },
+                    { left: "50%", top: "50%", transform: transformOf(viewTurn, 1) },
+                ],
+                { duration: 1400, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+            );
+        }
     }
 
     function layoutAllGroups(): void {
@@ -784,11 +824,14 @@ export function createGameBoard(
             for (let i = 0; i < 8 && tryConnect(piece); i += 1) {
                 merged = true;
             }
-            refreshSolved();
+            refreshSolved(true);
             if (merged) {
                 for (const member of groupMembers(piece.group)) {
-                    emitPieceChange(member);
+                    if (member !== piece) {
+                        onPieceChange({ ...pieceUpdateOf(member), follow: true });
+                    }
                 }
+                emitPieceChange(piece);
             } else {
                 emitPieceChange(piece);
             }
@@ -891,19 +934,22 @@ export function createGameBoard(
                 piece.group === (update.group ?? piece.group) &&
                 (piece.rotation + 90) % 360 === update.rotation;
             const starts = turning ? captureTurnStarts(piece.group) : [];
-            piece.x = update.x;
-            piece.y = update.y;
+            piece.x = update.follow ? piece.x : update.x;
+            piece.y = update.follow ? piece.y : update.y;
             piece.rotation = update.rotation;
             if (update.group !== undefined) {
                 piece.group = update.group;
             }
             applyPieceToElement(piece);
+            if (update.follow) {
+                return;
+            }
             layoutGroup(piece);
             animateGroupTurn(starts);
             for (const member of groupMembers(piece.group)) {
                 raisePiece(member.id);
             }
-            refreshSolved();
+            refreshSolved(true);
         },
         setCursor(id, name, x, y) {
             if (!Number.isFinite(x) || !Number.isFinite(y)) {

@@ -15,6 +15,7 @@ export interface RoomRecord {
     playerCount: number;
     players?: Record<string, string>;
     passwordProtected?: boolean;
+    referenceImage?: boolean;
     status: "open" | "full";
     started?: boolean;
     completed?: boolean;
@@ -26,10 +27,10 @@ export interface LobbyRoom extends RoomRecord {
     description: string;
     players: Record<string, string>;
     passwordProtected: boolean;
+    referenceImage: boolean;
     started: boolean;
     completed: boolean;
 }
-
 export interface HostedRoomSession {
     peer: Peer;
     roomName: string;
@@ -98,6 +99,7 @@ function isRoomRecord(value: unknown): value is RoomRecord {
         playersAreValid &&
         (value.passwordProtected === undefined ||
             typeof value.passwordProtected === "boolean") &&
+        (value.referenceImage === undefined || typeof value.referenceImage === "boolean") &&
         (value.status === "open" || value.status === "full") &&
         (value.started === undefined || typeof value.started === "boolean") &&
         (value.completed === undefined || typeof value.completed === "boolean") &&
@@ -118,6 +120,7 @@ export function readRooms(value: unknown): LobbyRoom[] {
             description: room.description ?? "",
             players: room.players ?? { host: room.ownerName },
             passwordProtected: room.passwordProtected ?? false,
+            referenceImage: room.referenceImage ?? false,
             started: room.started ?? false,
             completed: room.completed ?? false,
         }))

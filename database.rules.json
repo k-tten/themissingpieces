@@ -38,6 +38,9 @@
         "passwordProtected": {
           ".validate": "newData.isBoolean()"
         },
+        "referenceImage": {
+          ".validate": "newData.isBoolean()"
+        },
         "players": {
           "$playerKey": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 50"

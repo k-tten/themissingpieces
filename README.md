@@ -1,5 +1,11 @@
 # themissingpieces
 
+todo feature list:
+- chat
+- voice chat
+- sounds for everything
+- animations
+
 ## Source layout
 
 - `src/index.ts` wires page events and coordinates lobby state.
