@@ -3,8 +3,6 @@
 todo feature list:
 - chat
 - voice chat
-- sounds for everything
-- animations
 
 ## Source layout
 

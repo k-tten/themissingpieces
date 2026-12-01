@@ -1,5 +1,7 @@
 export type PieceRotation = 0 | 90 | 180 | 270;
 
+import { playSound } from "./sounds";
+
 export interface PuzzlePiece {
     id: number;
     col: number;
@@ -826,6 +828,7 @@ export function createGameBoard(
             }
             refreshSolved(true);
             if (merged) {
+                playSound("connect");
                 for (const member of groupMembers(piece.group)) {
                     if (member !== piece) {
                         onPieceChange({ ...pieceUpdateOf(member), follow: true });

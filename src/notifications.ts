@@ -1,5 +1,7 @@
 export type NotificationKind = "info" | "success" | "error";
 
+import { playSound } from "./sounds";
+
 export function createStatusUi(
     appMessage: HTMLParagraphElement,
     toastStack: HTMLDivElement,
@@ -18,6 +20,7 @@ export function createStatusUi(
             toast.setAttribute("role", kind === "error" ? "alert" : "status");
             toast.textContent = message;
             toastStack.append(toast);
+            playSound(kind);
             window.setTimeout(() => {
                 toast.classList.add("toast--leaving");
                 toast.addEventListener("animationend", () => toast.remove());

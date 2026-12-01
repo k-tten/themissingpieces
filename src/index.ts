@@ -26,6 +26,13 @@ import {
     type PuzzleState,
 } from "./game-board";
 import { launchConfetti } from "./confetti";
+import { playSound } from "./sounds";
+
+document.addEventListener("click", (event) => {
+    if ((event.target as HTMLElement).closest("button, .room-card")) {
+        playSound("click");
+    }
+});
 import { waitForPeerId } from "./peer-room-utils";
 import { renderRoomCards } from "./room-cards";
 import { getLastRoomName, rememberRoomName } from "./room-name-preferences";
@@ -221,6 +228,7 @@ const gameBoard = createGameBoard(
     },
     (justSolved) => {
         if (justSolved) {
+            playSound("complete");
             launchConfetti();
         }
         const roomId = activeGameRoomId;
