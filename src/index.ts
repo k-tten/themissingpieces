@@ -333,8 +333,29 @@ function tryRestoreGame(): void {
     });
 }
 
+const DEFAULT_TITLE = "the missing pieces";
+
+function updateTitle(): void {
+    const room = activeGameRoomId
+        ? lobbyRooms.find((candidate) => candidate.id === activeGameRoomId)
+        : undefined;
+    if (!room) {
+        document.title = DEFAULT_TITLE;
+        return;
+    }
+    const status = room.completed
+        ? "Complete"
+        : room.started
+          ? "In progress"
+          : room.status === "full"
+            ? "Full"
+            : "Open";
+    document.title = `${room.name} - ${status} (${room.playerCount}/${room.maxPlayers})`;
+}
+
 function enterGame(room: LobbyRoom): void {
     activeGameRoomId = room.id;
+    updateTitle();
     setReferenceImage(room.referenceImage ? (room.image ?? null) : null);
     gameTitle.textContent = room.name;
     gameBoard.setImage(room.image ?? null);
@@ -352,6 +373,7 @@ function exitGame(): void {
         return;
     }
     activeGameRoomId = null;
+    updateTitle();
     clearSavedGame();
     gameBoard.reset();
     setReferenceImage(null);
@@ -947,6 +969,7 @@ onValue(
             exitGame();
         }
         createRoomButton.disabled = !currentUser;
+        updateTitle();
         renderLobbyRooms(rooms);
         tryRestoreGame();
         if (rooms.length === 0) {
