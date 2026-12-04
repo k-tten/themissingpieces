@@ -1,3 +1,5 @@
+![tmp](banner.png)
+
 # themissingpieces
 
 todo feature list:
